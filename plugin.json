@@ -1,0 +1,17 @@
+{
+  "name": "mob-app-startup-frame-jank",
+  "displayName": "Eliminating Cold-Start Latency and 60/120fps UI Frame Drops (Khắc phục Độ trễ Khởi động Lạnh và Giật Khung hình 60/120fps)",
+  "version": "1.0.0",
+  "author": {
+    "name": "Vietnam Enterprise Community Development Co., Ltd. (VBC)",
+    "url": "https://github.com/vbc-official"
+  },
+  "repository": "https://github.com/vbc-official/mob-app-startup-frame-jank",
+  "homepage": "https://github.com/vbc-official",
+  "description": "Eliminating Cold-Start Latency and 60/120fps UI Frame Drops | Khắc phục Độ trễ Khởi động Lạnh và Giật Khung hình 60/120fps - Đo đạc và loại bỏ điểm nghẽn khởi động lạnh trên mobile",
+  "logo": "assets/icon.svg",
+  "suggestedPrompts": [
+    "Apply mob-app-startup-frame-jank (Khắc phục Độ trễ Khởi động Lạnh và Giật Khung hình 60/120fps) to my current task",
+    "Validate inputs and checklist for mob-app-startup-frame-jank"
+  ]
+}

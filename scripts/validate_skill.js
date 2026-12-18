@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+const SKILL_SPEC = {
+  "id": "083",
+  "slug": "mob-app-startup-frame-jank",
+  "title": "Eliminating Cold-Start Latency and 60/120fps UI Frame Drops",
+  "description": "Profiles and eliminates mobile cold-start bottlenecks, main-thread blocking, and UI frame jank across 60Hz and 120Hz ProMotion/LTPO displays.",
+  "category": "Mobile, Desktop & Extensions",
+  "language": "en",
+  "nd30Compliant": false,
+  "inputsRequired": [
+    {
+      "field": "Target Framework",
+      "detail": "Native iOS, Native Android, React Native, or Flutter."
+    },
+    {
+      "field": "Baseline Metrics",
+      "detail": "Current cold-start TTID/TTFD, frozen frames %, and slow frames %."
+    },
+    {
+      "field": "Problematic Flows",
+      "detail": "Specific screens, lists, or animations exhibiting stutter."
+    },
+    {
+      "field": "Benchmark Devices",
+      "detail": "Representative low/mid-tier Android and iOS test devices."
+    }
+  ],
+  "workflowSteps": [
+    {
+      "stepTitle": "Capture Release-Mode Performance Traces",
+      "actions": [
+        "Record startup and scroll traces using Xcode Instruments (Time Profiler, SwiftUI), Android Perfetto, or Flutter DevTools.",
+        "Identify main-thread stalls exceeding 16ms and quantify cold-start phases (process init, DI, first render)."
+      ]
+    },
+    {
+      "stepTitle": "Defer Non-Critical Startup Work",
+      "actions": [
+        "Lazy-initialize analytics, crash reporting extras, and feature SDKs after the first interactive frame renders.",
+        "Enable Baseline Profiles on Android and Hermes bytecode / AOT compilation for faster startup."
+      ]
+    },
+    {
+      "stepTitle": "Optimize List Virtualization and Image Decoding",
+      "actions": [
+        "Replace unvirtualized ScrollViews with FlashList, RecyclerView/LazyColumn with keys, or ListView.builder with itemExtent.",
+        "Downsample decoded images to target display pixel dimensions and enable memory/disk caching."
+      ]
+    },
+    {
+      "stepTitle": "Offload Animations and Heavy Computation",
+      "actions": [
+        "Run animations on the UI/render thread (Reanimated worklets, native CoreAnimation, or Compose graphicsLayer).",
+        "Move large JSON parsing, crypto, or filtering to background isolates/threads."
+      ]
+    },
+    {
+      "stepTitle": "Re-Measure and Gate Regressions",
+      "actions": [
+        "Re-run Macrobenchmark (Android) or XCTMetric (iOS) in CI to verify TTID and P95 frame times improved.",
+        "Set performance budgets in CI to catch startup or frame-time regressions."
+      ]
+    }
+  ],
+  "rules": [
+    "Frame budget: 16.67 ms (60fps) and 8.33 ms (120fps); any main-thread task > 8ms risks jank on ProMotion/120Hz screens.",
+    "Cold-start TTID target: <= 1,000 ms on mid-tier devices; Android Vitals excessive slow cold start threshold is >= 5s.",
+    "Image memory footprint = width * height * 4 bytes; always resize to view bounds * devicePixelRatio."
+  ],
+  "pitfalls": [
+    "Benchmarking in Debug mode where JIT/dev-server overhead masks real bottlenecks.",
+    "Triggering synchronous read/write on SharedPreferences/AsyncStorage during Application.onCreate or root mount.",
+    "Animating layout-triggering properties (width, height, top) instead of GPU transform/opacity layers."
+  ],
+  "checklist": [
+    "Before/after startup and scroll flamegraph comparison from release builds.",
+    "Deferred SDK initialization and Baseline Profile / Hermes / AOT configuration.",
+    "Virtualized list and downsampled image pipeline fixes.",
+    "Documented TTID, TTFD, and P95 frame-time measurements."
+  ]
+};
+
+function buildTemplate() {
+  const tpl = {};
+  for (const item of SKILL_SPEC.inputsRequired) {
+    tpl[item.field] = "";
+  }
+  return tpl;
+}
+
+function validateInput(payload) {
+  const present = [];
+  const missing = [];
+  for (const item of SKILL_SPEC.inputsRequired) {
+    const val = payload[item.field];
+    if (val === undefined || val === null || String(val).trim() === "") missing.push(item.field);
+    else present.push(item.field);
+  }
+  const total = SKILL_SPEC.inputsRequired.length;
+  const score = total > 0 ? Math.round((present.length / total) * 1000) / 10 : 100;
+  return { slug: SKILL_SPEC.slug, ready: missing.length === 0, readinessPercent: score, presentFields: present, missingFields: missing };
+}
+
+function renderFullPlaybook(payload) {
+  const val = validateInput(payload || {});
+  const out = [
+    `# Playbook: [${SKILL_SPEC.id}] ${SKILL_SPEC.title}`,
+    `Ready: ${val.ready} (${val.readinessPercent}%)`,
+    "",
+    "## Steps",
+  ];
+  SKILL_SPEC.workflowSteps.forEach((s, i) => {
+    out.push(`${i + 1}. ${s.stepTitle}`);
+    s.actions.forEach((a) => out.push(`   - ${a}`));
+  });
+  out.push("", "## Rules");
+  SKILL_SPEC.rules.forEach((r) => out.push(`- ${r}`));
+  return out.join("\n");
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const tplIdx = args.indexOf("--template");
+  if (tplIdx !== -1 && args[tplIdx + 1]) {
+    const target = path.resolve(args[tplIdx + 1]);
+    fs.writeFileSync(target, JSON.stringify(buildTemplate(), null, 2) + "\n", "utf8");
+    console.log("Created template:", target);
+    return;
+  }
+  const valIdx = args.indexOf("--validate");
+  if (valIdx !== -1 && args[valIdx + 1]) {
+    const result = validateInput(JSON.parse(fs.readFileSync(path.resolve(args[valIdx + 1]), "utf8")));
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ready) process.exitCode = 2;
+    return;
+  }
+  if (args.includes("--checklist")) {
+    SKILL_SPEC.checklist.forEach((item, i) => console.log(`${i + 1}. [ ] ${item}`));
+    return;
+  }
+  console.log(JSON.stringify({
+    id: SKILL_SPEC.id,
+    slug: SKILL_SPEC.slug,
+    title: SKILL_SPEC.title,
+    category: SKILL_SPEC.category,
+    requiredFields: SKILL_SPEC.inputsRequired.map((x) => x.field),
+  }, null, 2));
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { SKILL_SPEC, buildTemplate, validateInput };
